@@ -143,22 +143,25 @@ window.__ModuleLoader__.load({ id: "dsh-voice-tts", factory: (require) => {
 .voicetts-speak-btn.voicetts-busy{cursor:progress}
 /* 全局静音时单条喇叭也画叉：斜杠平时靠 dashoffset 藏起来，这里让它露出来 */
 .voicetts-speak-btn.voicetts-global-muted .voicetts-slash{stroke-dashoffset:0}
-/* 全局静音开关常驻会话头「更多操作」右边，按钮的尺寸、圆角、悬停底色、图标
-   大小都直接沿用原生图标按钮的类名（挂载时从锚点按钮复制），这里只管透明度
-   和那条斜杠，免得自写的尺寸和原生样式打架、对不齐。 */
-.voicetts-mute-btn{flex:none;cursor:pointer;transition:opacity .15s}
-.voicetts-mute-btn svg{display:block;width:16px;height:16px}
+/* 全局静音开关由会话头左侧插槽渲染，尺寸与原生图标按钮保持一致。 */
+.voicetts-mute-btn{flex:none;box-sizing:border-box;width:28px;height:28px;padding:6px;border:none;
+  border-radius:8px;background:transparent;color:var(--dsw-alias-label-tertiary);cursor:pointer;
+  display:inline-flex;align-items:center;justify-content:center;-webkit-app-region:no-drag;
+  transition:opacity .15s,background-color .15s,color .15s}
+.voicetts-mute-btn svg{display:block;width:16px;height:16px;color:inherit}
 .voicetts-mute-btn.voicetts-on{opacity:.9}
 .voicetts-mute-btn.voicetts-off{opacity:.6}
-.voicetts-mute-btn:hover{opacity:1}
+.voicetts-mute-btn.voicetts-speaking{color:#5686FE}
+.voicetts-mute-btn:hover{opacity:1;background:var(--dsw-alias-interactive-bg-hover);
+  color:var(--dsw-alias-label-secondary)}
 .voicetts-mute-btn:focus-visible{outline:2px solid currentColor;outline-offset:2px}
 /* 那条 45° 斜杠一直画在 SVG 里，靠 stroke-dashoffset 决定露出多少：
    线长 13.2×√2 ≈ 18.67，取 18.7 —— dashoffset 18.7 时整条线都落在间隙里（看不见），
    dashoffset 0 时整条线画满。
    开启 → 关闭：dashoffset 由 18.7 过渡到 0，斜线自左上端向下「滑」出来。
    关闭 → 开启：再过渡回 18.7，斜线自右下端往回缩，最后在左上端消失。
-   滑出与收回都是 .45s。 */
-.voicetts-slash{stroke-dasharray:18.7;stroke-dashoffset:18.7;transition:stroke-dashoffset .45s ease-in-out}
+   滑出与收回都是 .34s。 */
+.voicetts-slash{stroke-dasharray:18.7;stroke-dashoffset:18.7;transition:stroke-dashoffset .34s ease-in-out}
 .voicetts-mute-btn.voicetts-off .voicetts-slash{stroke-dashoffset:0}
 .vt-statusbar{display:flex;align-items:center;justify-content:flex-end;gap:8px;width:100%;
   max-width:760px;padding:0 2px}
@@ -603,6 +606,7 @@ window.__ModuleLoader__.load({ id: "dsh-voice-tts", factory: (require) => {
       btn.dataset.tip = muted ? "已关闭语音合成" : on ? "正在播放中" : "已开启语音合成";
       setIcon(btn, muted ? "mute" : on ? "speaking" : "on", muted ? SVG_MUTE : on ? SVG_VOL_SPEAKING : SVG_VOL_ON);
     });
+    notifyMute();
   }
 
   /**
@@ -914,7 +918,6 @@ window.__ModuleLoader__.load({ id: "dsh-voice-tts", factory: (require) => {
     if (scanTimer) return;
     scanTimer = setTimeout(() => {
       scanTimer = null;
-      injectGlobalMute();
       injectSpeakers();
       autoSpeakScan();
     }, 300);
@@ -949,109 +952,54 @@ window.__ModuleLoader__.load({ id: "dsh-voice-tts", factory: (require) => {
 
   /* ══════════════════════════ 全局喇叭开关 ══════════════════════════ */
 
-  function renderMute() {
-    markSelfMutation();
-    const btn = document.querySelector("[data-voicetts-mute]");
-    if (!btn) return;
-    const on = !cfg.muted;
-    setIcon(btn, "mute", SVG_MUTE);
-    btn.classList.toggle("voicetts-on", on);
-    btn.classList.toggle("voicetts-off", !on);
-    const label = cfg.muted ? "取消全局静音" : "全局静音";
-    btn.setAttribute("aria-label", label);
-    btn.title = label;
-  }
+  const muteSubs = new Set();
 
-  /**
-   * 会话头右侧的工具区。
-   *
-   * 0.3 起「更多操作」按钮是 utilities slot 的**兄弟**节点（源码里 headerUtilities
-   * 的子节点是 [renderSlot('conversation.session.header.utilities'), 更多按钮]），
-   * 只按 slot 找容器会落空，所以优先按容器类名找，老版本再退回 slot 本身。
-   */
-  function findHeaderUtilities() {
-    const row = document.querySelector('[class*="headerUtilities"]');
-    if (row) return row;
-    const slot = document.querySelector('[data-slot="conversation.session.header.utilities"]');
-    if (!slot) return null;
-    return slot.parentElement || slot;
-  }
-
-  /**
-   * 「更多操作」按钮：先按 aria-label 认；再按 context-menu 触发器属性认；
-   * 最后退回容器里最后一个 menu 触发键。
-   */
-  function findMoreActionsButton(container) {
-    const named = container.querySelector(
-      'button[aria-label="更多操作"],button[aria-label="More actions"],button[aria-label="More"]'
-    );
-    if (named) return named;
-    const trigger = container.querySelector("button[data-context-menu-trigger]");
-    if (trigger) return trigger;
-    const triggers = container.querySelectorAll('button[aria-haspopup="menu"]');
-    if (!triggers.length) return null;
-    for (const b of triggers) {
-      const holder = b.parentElement;
-      if (holder && holder.querySelectorAll("button").length === 1) return b;
+  function notifyMute() {
+    for (const fn of muteSubs) {
+      try { fn(); } catch { /* ignore */ }
     }
-    return triggers[triggers.length - 1];
   }
 
-  /**
-   * 把静音按钮插到「更多操作」右边。
-   *
-   * 类名从锚点按钮整份复制，所以尺寸、圆角、悬停底色、图标大小都与旁边那排
-   * 原生按钮一致；会话头本身跟着窗口走，不再需要 fixed 定位与坐标重算。
-   */
-  function mountMuteButton(btn, container, anchor) {
-    const host = anchor.parentElement && anchor.parentElement !== container ? anchor.parentElement : anchor;
-    if (host.nextElementSibling === btn) return;
-    markSelfMutation();
-    btn.className = "voicetts-mute-btn " + anchor.className;
-    host.insertAdjacentElement("afterend", btn);
-  }
-
-  function createMuteButton() {
-    const btn = document.createElement("button");
-    btn.type = "button";
-    btn.dataset.voicettsMute = "1";
-    btn.className = "voicetts-mute-btn";
-    btn.addEventListener("click", (ev) => {
+  function toggleGlobalMute(ev) {
+    if (ev) {
       ev.preventDefault();
       ev.stopPropagation();
-      cfg.muted = !cfg.muted;
-      if (cfg.muted) stopAudio();
-      renderMute();
-      renderSpeaking();
-      injectSpeakers();
-      saveConfig({ muted: cfg.muted }).catch(() => {});
-    });
-    return btn;
+    }
+    cfg.muted = !cfg.muted;
+    if (cfg.muted) stopAudio();
+    notifyMute();
+    renderSpeaking();
+    injectSpeakers();
+    saveConfig({ muted: cfg.muted }).catch(() => {});
   }
 
   /**
-   * 全局静音开关：常驻会话头「更多操作」右边。会话头不存在时（启动瞬间、
-   * 停在设置页）先把按钮摘下来，等下一次扫描会话头出现后再挂回去。
+   * 全局静音开关：注册到会话头左侧的官方插槽（conversation.header.leading），
+   * 由 ConversationHeader 渲染在面包屑之前，不再依赖 DOM 猜测锚点。
    */
-  function injectGlobalMute() {
-    if (!document.body) return;
-    const container = findHeaderUtilities();
-    let btn = document.querySelector("[data-voicetts-mute]");
-    if (!container) {
-      if (btn) {
-        markSelfMutation();
-        btn.remove();
-      }
-      return;
-    }
-    const anchor = findMoreActionsButton(container);
-    if (!anchor) return;
-    if (!btn) {
-      markSelfMutation();
-      btn = createMuteButton();
-    }
-    mountMuteButton(btn, container, anchor);
-    renderMute();
+  function MuteButton() {
+    const [, force] = react.useState(0);
+    react.useEffect(() => {
+      const fn = () => force((n) => n + 1);
+      muteSubs.add(fn);
+      return () => { muteSubs.delete(fn); };
+    }, []);
+    const muted = !!cfg.muted;
+    const speaking = !muted && !!readKey;
+    const label = muted ? "取消全局静音" : "全局静音";
+    const icon = muted ? SVG_MUTE : speaking ? SVG_VOL_SPEAKING : SVG_VOL_ON;
+    return react.createElement("button", {
+      type: "button",
+      className:
+        "voicetts-mute-btn" +
+        (muted ? " voicetts-off" : " voicetts-on") +
+        (speaking ? " voicetts-speaking" : ""),
+      "data-voicetts-mute": "1",
+      "aria-label": label,
+      title: label,
+      onClick: toggleGlobalMute,
+      dangerouslySetInnerHTML: { __html: icon }
+    });
   }
 
   /* ══════════════════════════ 设置页 ══════════════════════════ */
@@ -1443,6 +1391,9 @@ window.__ModuleLoader__.load({ id: "dsh-voice-tts", factory: (require) => {
         const saved = await saveConfig(patch);
         valueRef.current = saved || patch;
         setValue(saved || patch);
+        Object.assign(cfg, valueRef.current || {});
+        notifyMute();
+        renderSpeaking();
         setStatus("ready");
         setNotice("已保存");
         setTimeout(() => setNotice(null), 1200);
@@ -1542,16 +1493,15 @@ window.__ModuleLoader__.load({ id: "dsh-voice-tts", factory: (require) => {
     document.addEventListener("pointerdown", unlockAudio, { once: true, capture: true });
     document.addEventListener("keydown", unlockAudio, { once: true, capture: true });
     // 旧版本给 window / document 挂过 resize、scroll 监听器重算 fixed 坐标；
-    // 静音按钮改挂会话头后不再需要，这里把上一次注册的监听器卸掉（HMR 重载同理）。
+    // 静音按钮改走会话头插槽后不再需要，这里把上一次注册的监听器卸掉（HMR 重载同理）。
     if (window.__voicettsMuteRepos) {
       try { window.__voicettsMuteRepos(); } catch (_) {}
       window.__voicettsMuteRepos = null;
     }
-    injectGlobalMute();
     if (!readDaemon) { readDaemon = true; readLoop().catch(() => { readDaemon = false; }); }
     loadConfig().then(() => {
-      injectGlobalMute();
-      renderMute();
+      notifyMute();
+      renderSpeaking();
       injectSpeakers();
       autoSpeakScan();
     });
@@ -1560,6 +1510,9 @@ window.__ModuleLoader__.load({ id: "dsh-voice-tts", factory: (require) => {
   }
 
   function apply(ctx) {
+    ctx.slots.inject("conversation.header.leading", () =>
+      ctx.slots.register({ name: "conversation.header.leading" }, MuteButton)
+    );
     ctx.slots.inject("settings.section", () =>
       ctx.slots.register(
         {

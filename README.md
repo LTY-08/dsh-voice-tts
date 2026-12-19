@@ -46,8 +46,9 @@ automatically: green = backend reachable, amber = starting, red = down. With
 `autoStart` on, a down backend is launched again automatically (20 s cooldown),
 no button to press.
 
-While a conversation is open, a small speaker sits next to the header's **更多操作**
-button to mute/unmute every read-aloud button at once.
+While a conversation is open, a small speaker sits at the far left of the session
+header. It is rendered through the official `conversation.header.leading` slot and
+mutes/unmutes every read-aloud button at once.
 
 Settings persist to `~/.dsh/voice-tts.json` and are re-read on every request, so a save
 takes effect without restarting dsh.
@@ -66,8 +67,8 @@ takes effect without restarting dsh.
 GPT-SoVITS `api_v2.py` must be running and reachable, e.g.
 
 ```
-cd C:\Users\29461\GPT-SoVITS-Official\app
-C:\Users\29461\anaconda3\envs\GPTSoVits\python.exe api_v2.py -a 127.0.0.1 -p 9880 -c GPT_SoVITS/configs/tts_infer.yaml
+cd C:\GPT-SoVITS-Official\app
+python.exe api_v2.py -a 127.0.0.1 -p 9880 -c GPT_SoVITS/configs/tts_infer.yaml
 ```
 
 The working directory matters: `tts_infer.yaml` uses relative weight paths.
@@ -81,6 +82,13 @@ The working directory matters: `tts_infer.yaml` uses relative weight paths.
   narrated.
 
 ## Changelog
+
+### 0.1.2
+
+- Register the global mute button into the official `conversation.header.leading`
+  slot (left edge of the session header) instead of guessing the header's
+  more-actions anchor, so it survives DSH 0.3 layout changes.
+- Slightly faster slash animation on the mute icon (0.34 s).
 
 ### 0.1.1
 
