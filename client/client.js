@@ -160,6 +160,14 @@ window.__ModuleLoader__.load({ id: "dsh-voice-tts", factory: (require) => {
    滑出与收回都是 .45s。 */
 .voicetts-slash{stroke-dasharray:18.7;stroke-dashoffset:18.7;transition:stroke-dashoffset .45s ease-in-out}
 .voicetts-mute-btn.voicetts-off .voicetts-slash{stroke-dashoffset:0}
+.vt-statusbar{display:flex;align-items:center;justify-content:flex-end;gap:8px;width:100%;
+  max-width:760px;padding:0 2px}
+.vt-status-dot{box-sizing:border-box;width:8px;height:8px;border-radius:50%;flex:none;
+  background:var(--dsw-alias-label-tertiary)}
+.vt-status-dot[data-state="ok"]{background:var(--dsw-alias-state-success-primary,#16a34a)}
+.vt-status-dot[data-state="bad"]{background:var(--dsw-alias-state-error-primary,#dc2626)}
+.vt-status-dot[data-state="busy"]{background:var(--dsw-alias-state-warning-primary,#d97706)}
+.vt-status-text{font-size:12px;line-height:17px;color:var(--dsw-alias-label-tertiary)}
 .vt-section{display:flex;flex-direction:column;gap:16px;width:100%;max-width:760px}
 .vt-group{box-sizing:border-box;border:1px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-3);
   border-radius:16px;display:flex;flex-direction:column;padding:20px}
@@ -954,26 +962,39 @@ window.__ModuleLoader__.load({ id: "dsh-voice-tts", factory: (require) => {
     btn.title = label;
   }
 
-  /** 会话头右侧的工具区，即「更多操作」「展开底部面板」那一排图标所在的位置。 */
-  function findMuteSlot() {
-    return document.querySelector('[data-slot="conversation.session.header.utilities"]');
+  /**
+   * 会话头右侧的工具区。
+   *
+   * 0.3 起「更多操作」按钮是 utilities slot 的**兄弟**节点（源码里 headerUtilities
+   * 的子节点是 [renderSlot('conversation.session.header.utilities'), 更多按钮]），
+   * 只按 slot 找容器会落空，所以优先按容器类名找，老版本再退回 slot 本身。
+   */
+  function findHeaderUtilities() {
+    const row = document.querySelector('[class*="headerUtilities"]');
+    if (row) return row;
+    const slot = document.querySelector('[data-slot="conversation.session.header.utilities"]');
+    if (!slot) return null;
+    return slot.parentElement || slot;
   }
 
   /**
-   * 「更多操作」按钮：优先按 aria-label 认；认不出时退回「所在容器里只有一个
-   * 按钮的 menu 触发键」——分体式的「用其他应用打开」里有两个按钮，天然排除。
+   * 「更多操作」按钮：先按 aria-label 认；再按 context-menu 触发器属性认；
+   * 最后退回容器里最后一个 menu 触发键。
    */
-  function findMoreActionsButton(slot) {
-    const named = slot.querySelector(
+  function findMoreActionsButton(container) {
+    const named = container.querySelector(
       'button[aria-label="更多操作"],button[aria-label="More actions"],button[aria-label="More"]'
     );
     if (named) return named;
-    const triggers = slot.querySelectorAll('button[aria-haspopup="menu"]');
+    const trigger = container.querySelector("button[data-context-menu-trigger]");
+    if (trigger) return trigger;
+    const triggers = container.querySelectorAll('button[aria-haspopup="menu"]');
+    if (!triggers.length) return null;
     for (const b of triggers) {
       const holder = b.parentElement;
       if (holder && holder.querySelectorAll("button").length === 1) return b;
     }
-    return null;
+    return triggers[triggers.length - 1];
   }
 
   /**
@@ -982,8 +1003,8 @@ window.__ModuleLoader__.load({ id: "dsh-voice-tts", factory: (require) => {
    * 类名从锚点按钮整份复制，所以尺寸、圆角、悬停底色、图标大小都与旁边那排
    * 原生按钮一致；会话头本身跟着窗口走，不再需要 fixed 定位与坐标重算。
    */
-  function mountMuteButton(btn, slot, anchor) {
-    const host = anchor.parentElement && anchor.parentElement !== slot ? anchor.parentElement : anchor;
+  function mountMuteButton(btn, container, anchor) {
+    const host = anchor.parentElement && anchor.parentElement !== container ? anchor.parentElement : anchor;
     if (host.nextElementSibling === btn) return;
     markSelfMutation();
     btn.className = "voicetts-mute-btn " + anchor.className;
@@ -1014,21 +1035,22 @@ window.__ModuleLoader__.load({ id: "dsh-voice-tts", factory: (require) => {
    */
   function injectGlobalMute() {
     if (!document.body) return;
-    const slot = findMuteSlot();
-    const anchor = slot ? findMoreActionsButton(slot) : null;
+    const container = findHeaderUtilities();
     let btn = document.querySelector("[data-voicetts-mute]");
-    if (!anchor) {
+    if (!container) {
       if (btn) {
         markSelfMutation();
         btn.remove();
       }
       return;
     }
+    const anchor = findMoreActionsButton(container);
+    if (!anchor) return;
     if (!btn) {
       markSelfMutation();
       btn = createMuteButton();
     }
-    mountMuteButton(btn, slot, anchor);
+    mountMuteButton(btn, container, anchor);
     renderMute();
   }
 
@@ -1384,6 +1406,7 @@ window.__ModuleLoader__.load({ id: "dsh-voice-tts", factory: (require) => {
     const [status, setStatus] = react.useState("loading");
     const [notice, setNotice] = react.useState(null);
     const [health, setHealth] = react.useState(null);
+    const autoStartedAt = react.useRef(0);
 
     react.useEffect(() => {
       let alive = true;
@@ -1437,35 +1460,32 @@ window.__ModuleLoader__.load({ id: "dsh-voice-tts", factory: (require) => {
       saveTimer.current = setTimeout(() => { void persist(nv); }, 500);
     };
 
-    const onTest = async () => {
-      setHealth({ state: "busy" });
-      try {
-        const res = await fetch(HEALTH_URL, { headers: { accept: "application/json" } });
-        const data = await res.json();
-        setHealth(
-          data && data.ok
-            ? { state: "ok", text: `后端可达 ✓  ${data.apiUrl}` }
-            : { state: "bad", text: `后端不可达 ✗  ${(data && data.apiUrl) || ""} ${(data && data.error) || ""}` }
-        );
-      } catch (error) {
-        setHealth({ state: "bad", text: "探测失败：" + String((error && error.message) || error) });
-      }
-    };
-
-    const onStartBackend = async () => {
-      setHealth({ state: "busy", text: "正在拉起后端，模型加载约 20~60 秒…" });
-      try {
-        const res = await fetch("/dsh-voice-tts/start", { method: "POST" });
-        const data = await res.json().catch(() => null);
-        if (data && data.ok) {
-          setHealth({ state: "ok", text: data.already ? "后端本来就在运行 ✓" : "后端已启动 ✓" });
-        } else {
-          setHealth({ state: "bad", text: "启动失败：" + ((data && data.error) || `HTTP ${res.status}`) });
+    // 自动探测后端状态：连接正常 6s 一次，异常 3s 一次；autoStart 开启且掉线时
+    // 自动发起拉起（20s 冷却，避免反复拉模型），不需要手动「测试 / 启动」。
+    react.useEffect(() => {
+      let alive = true;
+      let timer = null;
+      const tick = async () => {
+        let data = null;
+        try {
+          const res = await fetch(HEALTH_URL, { headers: { accept: "application/json" }, cache: "no-store" });
+          data = await res.json();
+        } catch (error) {
+          data = { ok: false, error: String((error && error.message) || error) };
         }
-      } catch (error) {
-        setHealth({ state: "bad", text: "启动失败：" + String((error && error.message) || error) });
-      }
-    };
+        if (!alive) return;
+        setHealth(data || { ok: false });
+        const down = !(data && data.ok);
+        if (down && !(data && data.starting) && cfg.autoStart &&
+            Date.now() - autoStartedAt.current > 20000) {
+          autoStartedAt.current = Date.now();
+          fetch("/dsh-voice-tts/start", { method: "POST" }).catch(() => {});
+        }
+        timer = setTimeout(tick, down ? 3000 : 6000);
+      };
+      tick();
+      return () => { alive = false; if (timer) clearTimeout(timer); };
+    }, []);
 
     if (status === "loading") {
       return h("div", { style: { padding: "16px", fontSize: "13px", opacity: 0.7 } }, "语音TTS · 加载中…");
@@ -1476,34 +1496,22 @@ window.__ModuleLoader__.load({ id: "dsh-voice-tts", factory: (require) => {
       { className: "vt-section" },
       h(
         "div",
-        { className: "vt-group" },
-        h("div", { className: "vt-head" }, "状态"),
+        { className: "vt-statusbar" },
+        h("span", {
+          className: "vt-status-dot",
+          "data-state": health == null ? "busy" : health.ok ? "ok" : health.starting ? "busy" : "bad"
+        }),
         h(
-          "div",
-          { className: "vt-row" },
-          h("div", { className: "vt-label" }, "后端连接"),
-          h(
-            "div",
-            { className: "vt-ctl" },
-            h(
-              "button",
-              { type: "button", className: "vt-btn", onClick: onTest },
-              health && health.state === "busy" ? "测试中…" : "测试"
-            ),
-            h("button", { type: "button", className: "vt-btn", onClick: onStartBackend }, "启动")
-          )
-        ),
-        health && health.text
-          ? h(
-              "div",
-              { className: "vt-row" },
-              h(
-                "div",
-                { className: "vt-msg", "data-state": health.state === "ok" ? "ok" : "bad" },
-                health.text
-              )
-            )
-          : null
+          "span",
+          { className: "vt-status-text" },
+          health == null
+            ? "正在检测后端连接…"
+            : health.ok
+              ? `后端已连接${health.apiUrl ? " · " + health.apiUrl : ""}`
+              : health.starting
+                ? "后端掉线，正在自动拉起…"
+                : `后端未连接${health.error ? " · " + health.error : ""}，自动重试中`
+        )
       ),
       GROUPS.map((g) =>
         h(

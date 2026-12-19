@@ -1,6 +1,6 @@
 {
   "name": "dsh-voice-tts",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Local read-aloud for the DeepSeek Harness web GUI: one speaker button per assistant reply, backed by a self-hosted TTS engine (GPT-SoVITS). 本地语音朗读插件 —— 每条回复末尾一个 🔊，音频来自自建后端，不依赖任何云端服务商。",
   "type": "module",
   "main": "./dsh/index.js",
@@ -29,15 +29,6 @@
     "local"
   ],
   "license": "MIT",
-  "author": "LTY-08",
-  "repository": {
-    "type": "git",
-    "url": "https://github.com/LTY-08/dsh-voice-tts.git"
-  },
-  "homepage": "https://github.com/LTY-08/dsh-voice-tts#readme",
-  "bugs": {
-    "url": "https://github.com/LTY-08/dsh-voice-tts/issues"
-  },
   "engines": {
     "node": ">=18"
   },
@@ -57,7 +48,8 @@
     "compatibility": {
       "profiles": [
         "web"
-      ]
+      ],
+      "dsh": ">=0.1.2-rc.1 <0.4.0"
     }
   }
 }

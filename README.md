@@ -8,14 +8,6 @@ Audio is produced by **your own TTS backend** — no cloud provider, no API key.
 backend is addressed behind a `provider` field, so more engines can be added without
 touching the browser half.
 
-## Install
-
-This package is not on npm yet. Mount it as a normal DSH plugin:
-
-1. Clone this repo into the profile's `local-plugins/` and link it into the profile's `node_modules/`, or publish it to npm and run `dsh plugin --profile web add dsh-voice-tts`.
-2. The bundled `cordis.patch.yml` mounts the host half automatically; restart DSH.
-3. Open 设置 → 语音TTS, fill 后端地址 / 参考音频路径 / 参考音频文本, then click 🔊 on any reply.
-
 ## How it fits together
 
 ```
@@ -49,7 +41,13 @@ in the `provider` enum.
 | 单次最大字数 / 请求超时 | truncation and timeout guards |
 | 自动朗读新回复 | auto-speak each finished reply |
 
-**测试后端连接** probes `{apiUrl}/docs` and reports reachability.
+The status dot at the top right of the settings page probes `{apiUrl}/health`
+automatically: green = backend reachable, amber = starting, red = down. With
+`autoStart` on, a down backend is launched again automatically (20 s cooldown),
+no button to press.
+
+While a conversation is open, a small speaker sits next to the header's **更多操作**
+button to mute/unmute every read-aloud button at once.
 
 Settings persist to `~/.dsh/voice-tts.json` and are re-read on every request, so a save
 takes effect without restarting dsh.
@@ -67,9 +65,9 @@ takes effect without restarting dsh.
 
 GPT-SoVITS `api_v2.py` must be running and reachable, e.g.
 
-```powershell
-cd <GPT-SoVITS 安装目录>\app
-<python 环境>\python.exe api_v2.py -a 127.0.0.1 -p 9880 -c GPT_SoVITS/configs/tts_infer.yaml
+```
+cd C:\Users\29461\GPT-SoVITS-Official\app
+C:\Users\29461\anaconda3\envs\GPTSoVits\python.exe api_v2.py -a 127.0.0.1 -p 9880 -c GPT_SoVITS/configs/tts_infer.yaml
 ```
 
 The working directory matters: `tts_infer.yaml` uses relative weight paths.
@@ -81,5 +79,16 @@ The working directory matters: `tts_infer.yaml` uses relative weight paths.
 - Markdown is stripped of code blocks, tables, images and math before speaking.
 - Only the **last** assistant step of a turn is auto-read, so reasoning steps are not
   narrated.
+
+## Changelog
+
+### 0.1.1
+
+- Adapt to DSH 0.3: the session header's **更多操作** button moved out of the
+  `conversation.session.header.utilities` slot, which made the global speaker
+  disappear. The anchor is now found by the `headerUtilities` container and the
+  `data-context-menu-trigger` attribute, with the old locator as fallback.
+- Settings page: backend status is detected automatically (top-right dot) and a
+  down backend is started again automatically when `autoStart` is on.
 
 MIT.
