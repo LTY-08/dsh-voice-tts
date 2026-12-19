@@ -1,0 +1,63 @@
+{
+  "name": "dsh-voice-tts",
+  "version": "0.1.0",
+  "description": "Local read-aloud for the DeepSeek Harness web GUI: one speaker button per assistant reply, backed by a self-hosted TTS engine (GPT-SoVITS). 本地语音朗读插件 —— 每条回复末尾一个 🔊，音频来自自建后端，不依赖任何云端服务商。",
+  "type": "module",
+  "main": "./dsh/index.js",
+  "exports": {
+    ".": "./dsh/index.js",
+    "./dsh": "./dsh/index.js",
+    "./client": "./client/client.js",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dsh",
+    "client",
+    "cordis.patch.yml",
+    "README.md"
+  ],
+  "keywords": [
+    "dsh",
+    "deepseek-harness",
+    "plugin",
+    "tts",
+    "text-to-speech",
+    "voice",
+    "read-aloud",
+    "gpt-sovits",
+    "self-hosted",
+    "local"
+  ],
+  "license": "MIT",
+  "author": "LTY-08",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/LTY-08/dsh-voice-tts.git"
+  },
+  "homepage": "https://github.com/LTY-08/dsh-voice-tts#readme",
+  "bugs": {
+    "url": "https://github.com/LTY-08/dsh-voice-tts/issues"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "@deepseek-ai/schemastery": "^3.18.1"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-settings"
+      ],
+      "platform": "web"
+    },
+    "compatibility": {
+      "profiles": [
+        "web"
+      ]
+    }
+  }
+}

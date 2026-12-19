@@ -1,0 +1,7 @@
+# dsh bundle layer: mount the local 语音TTS plugin (dsh/index.js via the package
+# root export). The host half registers the /dsh-voice-tts/* webServer routes and
+# owns ~/.dsh/voice-tts.json; all read-aloud UI lives in client/client.js, loaded
+# through the `dsh.client` declaration in package.json.
+- insert:
+    - id: dsh-voice-tts
+      name: 'dsh-voice-tts'
