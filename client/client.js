@@ -48,9 +48,10 @@ window.__ModuleLoader__.load({ id: "dsh-voice-tts", factory: (require) => {
 
   const LANGS = ["auto", "zh", "en", "ja", "ko", "yue"];
   const SPLIT_METHODS = ["cut0", "cut1", "cut2", "cut3", "cut4", "cut5"];
+  const SPEED_OPTIONS = ["0.75", "1", "1.25", "1.5", "1.75", "2"];
   const FIELDS = [
     { key: "textLang", label: "合成文本语言", type: "select", options: LANGS, group: "音色" },
-  { key: "speedFactor", label: "语速倍率", type: "select", options: ["0.75", "1", "1.05", "1.25", "1.5", "2"], group: "音色" },
+    { key: "speedFactor", label: "语速倍率", type: "select", options: SPEED_OPTIONS, group: "音色" },
     { key: "textSplitMethod", label: "切句方式", type: "select", options: SPLIT_METHODS, group: "音色" }
   ];
   // 设置页只暴露合成语言、语速、切句三项与音色库；后端/朗读/限制参数用默认值。
@@ -216,6 +217,10 @@ window.__ModuleLoader__.load({ id: "dsh-voice-tts", factory: (require) => {
       if (!res.ok) return;
       const data = await res.json();
       if (data && data.value && typeof data.value === "object") Object.assign(cfg, data.value);
+      const n = Number(cfg.speedFactor);
+      if (Number.isFinite(n) && SPEED_OPTIONS.indexOf(String(n)) === -1) {
+        cfg.speedFactor = SPEED_OPTIONS.reduce((a, b) => (Math.abs(Number(b) - n) < Math.abs(Number(a) - n) ? b : a));
+      }
     } catch { /* keep defaults */ }
   }
 
