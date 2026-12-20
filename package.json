@@ -1,6 +1,6 @@
 {
   "name": "dsh-voice-tts",
-  "version": "0.1.16",
+  "version": "0.1.17",
   "description": "Local read-aloud for the DeepSeek Harness web GUI: one speaker button per assistant reply, backed by a self-hosted TTS engine (GPT-SoVITS). No cloud service.",
   "type": "module",
   "main": "./dsh/index.js",

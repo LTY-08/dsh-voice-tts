@@ -171,7 +171,8 @@ window.__ModuleLoader__.load({ id: "dsh-voice-tts", factory: (require) => {
 .vt-input[data-num="1"]{width:72px}
 .vt-select{box-sizing:border-box;border:1px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-3);
   color:var(--dsw-alias-label-primary);font:inherit;border-radius:8px;padding:4px 8px;font-size:13px;
-  line-height:20px;width:76px;max-width:none;cursor:pointer}
+  line-height:20px;max-width:240px;cursor:pointer}
+.vt-select.vt-narrow{width:76px;max-width:none}
 .vt-select:focus-visible{outline:2px solid var(--dsw-alias-state-business-primary);outline-offset:1px}
 .vt-switch{position:relative;display:inline-flex;cursor:pointer;flex:none}
 .vt-switch input{opacity:0;width:1px;height:1px;margin:0;position:absolute}
@@ -1201,7 +1202,7 @@ window.__ModuleLoader__.load({ id: "dsh-voice-tts", factory: (require) => {
       control = h(
         "select",
         {
-          className: "vt-select",
+          className: "vt-select vt-narrow",
           value: value === undefined || value === null ? "" : String(value),
           onChange: (e) => onChange(field.key, e.target.value)
         },
