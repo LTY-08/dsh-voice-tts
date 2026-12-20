@@ -1,6 +1,6 @@
 // DSH plugin: 语音TTS — host 半边。管理配置、拉起后端、提供 /dsh-voice-tts/* 路由。
 import { spawn } from 'node:child_process'
-import { closeSync, mkdirSync, openSync, readFileSync, writeFileSync } from 'node:fs'
+import { appendFileSync, closeSync, mkdirSync, openSync, readFileSync, writeFileSync } from 'node:fs'
 import { connect } from 'node:net'
 import { homedir } from 'node:os'
 import { Readable } from 'node:stream'
@@ -41,15 +41,15 @@ export const Config = z.object({
   appDir: z
     .string()
     .description('后端工作目录（相对权重路径的基准）/ backend working directory')
-    .default('C:\\GPT-SoVITS-Official\\app'),
+    .default('C:\\Users\\29461\\GPT-SoVITS-Official\\app'),
   voiceDir: z
     .string()
     .description('音色库安装根目录，音色包解压到它的 v4/ 下 / voice library root')
-    .default('C:\\GPT-SoVITS-Official'),
+    .default('C:\\Users\\29461\\GPT-SoVITS-Official'),
   pythonExe: z
     .string()
     .description('后端 Python 解释器 / python executable used to launch the backend')
-    .default('python'),
+    .default('C:\\Users\\29461\\anaconda3\\envs\\GPTSoVits\\python.exe'),
   serverScript: z.string().description('启动脚本 / entry script').default('api_v2.py'),
   serverConfig: z
     .string()
@@ -62,11 +62,13 @@ export const Config = z.object({
   refAudioPath: z
     .string()
     .description('参考音频路径，决定音色 / reference audio path (defines the voice)')
-    .default(''),
+    .default(
+      'C:\\Users\\29461\\GPT-SoVITS-Official\\v4\\菲比_ZH\\reference_audios\\中文\\emotions\\【默认】在此之前，请您务必继续享受旅居拉古那的时光。.wav',
+    ),
   promptText: z
     .string()
     .description('参考音频对应的文本，必须非空 / transcript of the reference audio (must be non-empty)')
-    .default(''),
+    .default('在此之前，请您务必继续享受旅居拉古那的时光。'),
   promptLang: z
     .union(LANGS.map((l) => z.const(l)))
     .description('参考音频语言 / reference text language')
@@ -510,6 +512,26 @@ export function apply(ctx, config = {}) {
           }
           res.writeHead(405, { allow: 'GET, POST' })
           res.end()
+        },
+      })
+
+      scope.webServer.register({
+        kind: 'exact',
+        path: '/dsh-voice-tts/debug',
+        handler: async (req, res) => {
+          if (req.method !== 'POST') {
+            res.writeHead(405, { allow: 'POST' })
+            res.end()
+            return
+          }
+          const body = await readBody(req)
+          try {
+            appendFileSync(
+              `${homedir()}/.dsh/voice-tts-debug.log`,
+              `${new Date().toISOString()} ${JSON.stringify(body || {})}\n`,
+            )
+          } catch { /* ignore */ }
+          sendJson(res, 200, { ok: true })
         },
       })
 

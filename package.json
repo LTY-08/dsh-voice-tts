@@ -1,7 +1,7 @@
 {
   "name": "dsh-voice-tts",
-  "version": "0.1.2",
-  "description": "Local read-aloud for the DeepSeek Harness web GUI: one speaker button per assistant reply, backed by a self-hosted TTS engine (GPT-SoVITS). 本地语音朗读插件：每条回复一个朗读按钮，音频来自自建 GPT-SoVITS 后端，不依赖云端服务商。",
+  "version": "0.1.12",
+  "description": "Local read-aloud for the DeepSeek Harness web GUI: one speaker button per assistant reply, backed by a self-hosted TTS engine (GPT-SoVITS). No cloud service.",
   "type": "module",
   "main": "./dsh/index.js",
   "exports": {

@@ -16,24 +16,6 @@ window.__ModuleLoader__.load({ id: "dsh-voice-tts", factory: (require) => {
   const SPK_WAVE_NEAR = 'M11.2036 4.90008C12.9119 6.60839 12.9118 9.37826 11.2036 11.0866L10.2133 10.0964C11.3748 8.93476 11.3749 7.05189 10.2133 5.89032L11.2036 4.90008Z';
   const SPK_WAVE_FAR = 'M13.4306 2.67302C16.3689 5.61129 16.3688 10.3753 13.4306 13.3136L12.4404 12.3234C14.8319 9.93183 14.8319 6.0548 12.4404 3.66326L13.4306 2.67302Z';
 
-  const SVG_VOL_ON =
-    '<svg viewBox="0 0 16 16" width="1em" height="1em" fill="currentColor"><path d="' +
-    SPK_BODY +
-    '"/><path d="' +
-    SPK_WAVE_NEAR +
-    '"/><path d="' +
-    SPK_WAVE_FAR +
-    '"/></svg>';
-
-  const SVG_MUTE =
-    '<svg viewBox="0 0 16 16" width="1em" height="1em" fill="currentColor"><path d="' +
-    SPK_BODY +
-    '"/><path d="' +
-    SPK_WAVE_NEAR +
-    '"/><path d="' +
-    SPK_WAVE_FAR +
-    '"/><line class="voicetts-slash" x1="1.4" y1="1.4" x2="14.6" y2="14.6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>';
-
   // 朗读中：4 根竖条，中点固定 y=8，长度各自伸缩（周期错开，有胀有缩）。
   // 颜色固定为 #5686FE，不跟随主题，也不跟随按钮的 opacity 之外任何状态。
   // 缓动：四个关键帧之间用 ease-in-out（spline），去掉线性运动那种生硬的机械感。
@@ -55,30 +37,24 @@ window.__ModuleLoader__.load({ id: "dsh-voice-tts", factory: (require) => {
     BAR(12, 6, 4, "6;3.333;6.667;6", "4;9.334;2.666;4", "2.2s") +
     '</svg>';
 
+  // 喇叭、静音斜杠、朗读竖条合成一个 SVG，按钮只切换类名、不重建元素：
+  // 元素反复重建时斜杠的 stroke-dashoffset 过渡不会播放，斜线会直接跳出来。
+  const SPEAKING_GLYPH = SVG_VOL_SPEAKING.replace(/^<svg[^>]*>/, "").replace(/<\/svg>$/, "");
+  const SVG_ICONS =
+    '<svg viewBox="0 0 16 16" width="1em" height="1em" fill="currentColor">' +
+    '<g class="vt-sound"><path d="' + SPK_BODY + '"/><g class="vt-wave"><path d="' + SPK_WAVE_NEAR + '"/><path d="' + SPK_WAVE_FAR + '"/></g>' +
+    '<line class="voicetts-slash" x1="1.4" y1="1.4" x2="14.6" y2="14.6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></g>' +
+    '<g class="vt-bars" fill="#5686FE">' + SPEAKING_GLYPH + '</g></svg>';
+
   const LANGS = ["auto", "zh", "en", "ja", "ko", "yue"];
+  const SPLIT_METHODS = ["cut0", "cut1", "cut2", "cut3", "cut4", "cut5"];
   const FIELDS = [
-    { key: "autoSpeak", label: "自动朗读新回复", type: "boolean", group: "朗读" },
-    { key: "streaming", label: "流式播放", type: "boolean", group: "朗读" },
-    { key: "muted", label: "全局静音", type: "boolean", group: "朗读" },
-    { key: "provider", label: "后端引擎", type: "select", options: ["gpt-sovits"], group: "后端" },
-    { key: "apiUrl", label: "后端地址", type: "text", group: "后端" },
-    { key: "autoStart", label: "自动拉起后端", type: "boolean", group: "后端" },
-    { key: "appDir", label: "工作目录", type: "text", wide: true, group: "后端" },
-    { key: "pythonExe", label: "Python 解释器", type: "text", wide: true, group: "后端" },
-    { key: "serverScript", label: "启动脚本", type: "text", group: "后端" },
-    { key: "serverConfig", label: "推理配置", type: "text", group: "后端" },
-    { key: "startTimeoutMs", label: "启动等待超时", type: "number", group: "后端" },
-    { key: "refAudioPath", label: "参考音频路径", type: "text", wide: true, group: "音色" },
-    { key: "promptText", label: "参考音频文本", type: "text", wide: true, group: "音色" },
-    { key: "promptLang", label: "参考音频语言", type: "select", options: LANGS, group: "音色" },
     { key: "textLang", label: "合成文本语言", type: "select", options: LANGS, group: "音色" },
-    { key: "speedFactor", label: "语速倍率", type: "number", group: "音色" },
-    { key: "textSplitMethod", label: "切句方式", type: "text", group: "音色" },
-    { key: "voiceDir", label: "音色库目录", type: "text", wide: true, group: "音色" },
-    { key: "maxChars", label: "单次最大字数", type: "number", group: "限制" },
-    { key: "timeoutMs", label: "请求超时(毫秒)", type: "number", group: "限制" }
+  { key: "speedFactor", label: "语速倍率", type: "speed", group: "音色" },
+    { key: "textSplitMethod", label: "切句方式", type: "select", options: SPLIT_METHODS, group: "音色" }
   ];
-  const GROUPS = ["朗读", "后端", "音色", "限制"];
+  // 设置页只暴露合成语言、语速、切句三项与音色库；后端/朗读/限制参数用默认值。
+  const GROUPS = ["音色"];
 
   /* ══════════════════════════ 共享状态 ══════════════════════════ */
 
@@ -129,32 +105,37 @@ window.__ModuleLoader__.load({ id: "dsh-voice-tts", factory: (require) => {
 .voicetts-speak-btn:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-secondary)}
 .voicetts-speak-btn svg{display:block;width:calc(15px + var(--dsh-content-font-delta,0px));
   height:calc(15px + var(--dsh-content-font-delta,0px))}
-/* 悬停提示：文案由 renderSpeaking() 写进 data-tip，用伪元素画在按钮正下方。
-   尺寸、圆角、配色、8px 间距全部照抄原生 Tooltip（_bubble_1nw3t_1）；原生那套
-   是 React 组件，这里只跟它的观感，不依赖它。 */
-.voicetts-speak-btn::after{content:attr(data-tip);position:absolute;top:calc(100% + 8px);left:50%;
-  transform:translateX(-50%);width:max-content;max-width:50vw;padding:3px 7px;border-radius:8px;
+/* 悬停提示：文案由 renderSpeaking() 写进 data-tip；浮层挂在 body 上，
+   不受消息行 overflow / 层叠上下文裁切，永远画在最上层。 */
+.voicetts-tip{position:fixed;z-index:2147483647;padding:3px 7px;border-radius:8px;
   background:var(--dsw-alias-tooltip-bg,rgba(28,28,32,.92));
   color:var(--dsw-static-neutral-bluish-00,#fff);font-size:13px;line-height:20px;white-space:nowrap;
-  opacity:0;pointer-events:none;transition:opacity .15s var(--ds-ease-in-out,ease-in-out);z-index:10001}
-/* 下方放不开、上方放得开时翻到上面去（原生 Tooltip 也是这条翻转规则） */
-.voicetts-speak-btn.voicetts-tip-top::after{top:auto;bottom:calc(100% + 8px)}
-.voicetts-speak-btn:hover::after,.voicetts-speak-btn:focus-visible::after{opacity:1}
+  opacity:0;pointer-events:none;transition:opacity .12s var(--ds-ease-in-out,ease-in-out)}
+.voicetts-tip.voicetts-tip-visible{opacity:1}
 .voicetts-speak-btn.voicetts-busy{cursor:progress}
+/* 同一个 SVG 里两套图标：默认喇叭，朗读中竖条；静音斜杠靠类名与 dashoffset 过渡滑出 */
+.voicetts-speak-btn .vt-bars{display:none}
+.voicetts-speak-btn.voicetts-speaking .vt-sound{display:none}
+.voicetts-speak-btn.voicetts-speaking .vt-bars{display:inline}
+.voicetts-mute-btn .vt-bars{display:none}
+.voicetts-mute-btn.voicetts-speaking .vt-sound{display:none}
+.voicetts-mute-btn.voicetts-speaking .vt-bars{display:inline}
+.voicetts-off .voicetts-slash{stroke-dashoffset:0}
 /* 全局静音时单条喇叭也画叉：斜杠平时靠 dashoffset 藏起来，这里让它露出来 */
 .voicetts-speak-btn.voicetts-global-muted .voicetts-slash{stroke-dashoffset:0}
 /* 全局静音开关由会话头左侧插槽渲染，尺寸与原生图标按钮保持一致。 */
 .voicetts-mute-btn{flex:none;box-sizing:border-box;width:28px;height:28px;padding:6px;border:none;
-  border-radius:8px;background:transparent;color:var(--dsw-alias-label-tertiary);cursor:pointer;
+  border-radius:8px;background:transparent;color:var(--dsw-alias-label-secondary);cursor:pointer;
   display:inline-flex;align-items:center;justify-content:center;-webkit-app-region:no-drag;
-  transition:opacity .15s,background-color .15s,color .15s}
+  transition:opacity .34s ease-in-out,background-color .15s,color .34s ease-in-out}
 .voicetts-mute-btn svg{display:block;width:16px;height:16px;color:inherit}
-.voicetts-mute-btn.voicetts-on{opacity:.9}
-.voicetts-mute-btn.voicetts-off{opacity:.6}
+.voicetts-mute-btn.voicetts-on{opacity:1}
+.voicetts-mute-btn.voicetts-off{opacity:.55;color:var(--dsw-alias-label-tertiary)}
 .voicetts-mute-btn.voicetts-speaking{color:#5686FE}
 .voicetts-mute-btn:hover{opacity:1;background:var(--dsw-alias-interactive-bg-hover);
   color:var(--dsw-alias-label-secondary)}
 .voicetts-mute-btn:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+.voicetts-mute-fixed{position:fixed;bottom:20px;right:20px;z-index:2147483000}
 /* 那条 45° 斜杠一直画在 SVG 里，靠 stroke-dashoffset 决定露出多少：
    线长 13.2×√2 ≈ 18.67，取 18.7 —— dashoffset 18.7 时整条线都落在间隙里（看不见），
    dashoffset 0 时整条线画满。
@@ -186,11 +167,24 @@ window.__ModuleLoader__.load({ id: "dsh-voice-tts", factory: (require) => {
   line-height:20px;width:240px}
 .vt-input:focus-visible{outline:2px solid var(--dsw-alias-state-business-primary);outline-offset:1px}
 .vt-input[data-wide="1"]{width:420px}
-.vt-input[data-num="1"]{width:90px}
+.vt-input[data-num="1"]{width:72px}
 .vt-select{box-sizing:border-box;border:1px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-3);
   color:var(--dsw-alias-label-primary);font:inherit;border-radius:8px;padding:4px 8px;font-size:13px;
   line-height:20px;max-width:240px;cursor:pointer}
 .vt-select:focus-visible{outline:2px solid var(--dsw-alias-state-business-primary);outline-offset:1px}
+.vt-select.vt-combo{position:relative;display:inline-flex;align-items:center;gap:4px;width:76px;
+  box-sizing:border-box;padding:4px 6px 4px 8px;max-width:none;cursor:text}
+.vt-combo-input{box-sizing:border-box;flex:1;min-width:0;width:100%;border:none;background:transparent;
+  color:inherit;font:inherit;line-height:20px;padding:0;outline:none;text-align:left}
+.vt-combo-input::-webkit-outer-spin-button,.vt-combo-input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+.vt-combo-caret{display:inline-flex;align-items:center;justify-content:center;width:14px;
+  color:var(--dsw-alias-label-tertiary);pointer-events:none}
+.vt-combo-menu{position:absolute;top:calc(100% + 4px);right:0;min-width:88px;box-sizing:border-box;
+  background:var(--dsw-alias-bg-layer-3);border:1px solid var(--dsw-alias-border-l2);border-radius:8px;
+  padding:4px;z-index:60;box-shadow:0 6px 20px rgba(0,0,0,.18)}
+.vt-combo-item{padding:3px 10px;border-radius:6px;font-size:13px;line-height:20px;
+  color:var(--dsw-alias-label-primary);cursor:pointer;white-space:nowrap}
+.vt-combo-item:hover{background:var(--dsw-alias-bg-layer-2)}
 .vt-switch{position:relative;display:inline-flex;cursor:pointer;flex:none}
 .vt-switch input{opacity:0;width:1px;height:1px;margin:0;position:absolute}
 .vt-track{box-sizing:border-box;width:36px;height:20px;border-radius:10px;border:1px solid var(--dsw-alias-border-l2);
@@ -582,17 +576,20 @@ window.__ModuleLoader__.load({ id: "dsh-voice-tts", factory: (require) => {
   }
 
   /**
-   * 只在状态真正变化时才重写 innerHTML。
+   * 图标只装配一次，之后只切换类名。
    *
-   * 关键：SVG 里的 SMIL 动画一旦被重新插入 DOM 就会从第 0 帧重来。
-   * renderSpeaking() 每次扫描 / 每次播放进度变化都会跑一遍，如果无脑赋值
-   * innerHTML，朗读中的均衡器就会被不停拽回起点，看上去又抖又卡。
-   * 记一个 dataset 状态做去重，动画才能连续跑完一个周期。
+   * 关键一：SVG 里的 SMIL 动画一旦被重新插入 DOM 就会从第 0 帧重来，
+   *         朗读中的均衡器会不停抖。
+   * 关键二：静音斜杠靠 stroke-dashoffset 过渡，写 innerHTML 会新建元素、
+   *         没有任何上一帧的值可过渡，斜线就只能直接出现。
    */
-  function setIcon(btn, name, svg) {
-    if (btn.dataset.voicettsIcon === name) return;
-    btn.dataset.voicettsIcon = name;
-    btn.innerHTML = svg;
+  function setIcon(btn, name) {
+    if (!btn.dataset.voicettsIcon) {
+      btn.dataset.voicettsIcon = "1";
+      btn.innerHTML = SVG_ICONS;
+    }
+    btn.classList.toggle("voicetts-speaking", name === "speaking");
+    btn.classList.toggle("voicetts-off", name === "mute");
   }
 
   function renderSpeaking() {
@@ -604,7 +601,7 @@ window.__ModuleLoader__.load({ id: "dsh-voice-tts", factory: (require) => {
       btn.classList.toggle("voicetts-speaking", on);
       btn.classList.toggle("voicetts-global-muted", muted);
       btn.dataset.tip = muted ? "已关闭语音合成" : on ? "正在播放中" : "已开启语音合成";
-      setIcon(btn, muted ? "mute" : on ? "speaking" : "on", muted ? SVG_MUTE : on ? SVG_VOL_SPEAKING : SVG_VOL_ON);
+      setIcon(btn, muted ? "mute" : on ? "speaking" : "on");
     });
     notifyMute();
   }
@@ -744,9 +741,11 @@ window.__ModuleLoader__.load({ id: "dsh-voice-tts", factory: (require) => {
     el.dataset.voicettsSpeak = "1";
     el.dataset.key = key;
     el.setAttribute("aria-label", "朗读这一条");
-    el.innerHTML = SVG_VOL_ON;
-    el.addEventListener("pointerenter", () => placeTip(el));
-    el.addEventListener("focus", () => placeTip(el));
+    setIcon(el, "on");
+    el.addEventListener("pointerenter", () => showTip(el));
+    el.addEventListener("pointerleave", hideTip);
+    el.addEventListener("focus", () => showTip(el));
+    el.addEventListener("blur", hideTip);
     el.addEventListener("click", (ev) => {
       ev.preventDefault();
       ev.stopPropagation();
@@ -761,16 +760,43 @@ window.__ModuleLoader__.load({ id: "dsh-voice-tts", factory: (require) => {
     placeInRow(host, el);
   }
 
-  /** 提示默认挂在按钮下方；下面贴着窗口底、上面又放得开时翻到上面去。
-   *
-   * 提示是伪元素，量不到自身高度，按原生那套尺寸算：3+20+3 的文字块 + 8 的间距。 */
-  function placeTip(btn) {
+  /* 悬停提示浮层：挂在 body 上，避免被消息行或滚动容器裁切。 */
+  let tipEl = null;
+
+  function tipNode() {
+    if (!tipEl || !tipEl.isConnected) {
+      tipEl = document.createElement("div");
+      tipEl.className = "voicetts-tip";
+      document.body.appendChild(tipEl);
+    }
+    return tipEl;
+  }
+
+  function showTip(btn) {
+    const text = btn.getAttribute("data-tip") || "";
+    if (!text) return;
+    const t = tipNode();
+    t.textContent = text;
     const r = btn.getBoundingClientRect();
-    const need = 34;
-    btn.classList.toggle(
-      "voicetts-tip-top",
-      r.bottom + need > window.innerHeight - 12 && r.top - need >= 12
-    );
+    t.style.left = Math.round(r.left + r.width / 2) + "px";
+    t.style.top = "0px";
+    t.style.transform = "translateX(-50%)";
+    t.classList.add("voicetts-tip-visible");
+    const tr = t.getBoundingClientRect();
+    let top = r.bottom + 8;
+    if (top + tr.height > window.innerHeight - 8 && r.top - 8 - tr.height >= 8) {
+      top = r.top - 8 - tr.height;
+    }
+    let left = r.left + r.width / 2;
+    const half = tr.width / 2;
+    if (left - half < 8) left = 8 + half;
+    if (left + half > window.innerWidth - 8) left = window.innerWidth - 8 - half;
+    t.style.left = Math.round(left) + "px";
+    t.style.top = Math.round(top) + "px";
+  }
+
+  function hideTip() {
+    if (tipEl) tipEl.classList.remove("voicetts-tip-visible");
   }
 
   /** 把喇叭摆在「分支」那个原生图标后面。
@@ -918,6 +944,7 @@ window.__ModuleLoader__.load({ id: "dsh-voice-tts", factory: (require) => {
     if (scanTimer) return;
     scanTimer = setTimeout(() => {
       scanTimer = null;
+      ensureDomMute();
       injectSpeakers();
       autoSpeakScan();
     }, 300);
@@ -973,43 +1000,282 @@ window.__ModuleLoader__.load({ id: "dsh-voice-tts", factory: (require) => {
     saveConfig({ muted: cfg.muted }).catch(() => {});
   }
 
-  /**
-   * 全局静音开关：注册到会话头左侧的官方插槽（conversation.header.leading），
-   * 由 ConversationHeader 渲染在面包屑之前，不再依赖 DOM 猜测锚点。
-   */
-  function MuteButton() {
-    const [, force] = react.useState(0);
-    react.useEffect(() => {
-      const fn = () => force((n) => n + 1);
-      muteSubs.add(fn);
-      return () => { muteSubs.delete(fn); };
-    }, []);
-    const muted = !!cfg.muted;
-    const speaking = !muted && !!readKey;
-    const label = muted ? "取消全局静音" : "全局静音";
-    const icon = muted ? SVG_MUTE : speaking ? SVG_VOL_SPEAKING : SVG_VOL_ON;
-    return react.createElement("button", {
-      type: "button",
-      className:
-        "voicetts-mute-btn" +
-        (muted ? " voicetts-off" : " voicetts-on") +
-        (speaking ? " voicetts-speaking" : ""),
-      "data-voicetts-mute": "1",
-      "aria-label": label,
-      title: label,
-      onClick: toggleGlobalMute,
-      dangerouslySetInnerHTML: { __html: icon }
-    });
+  /* 图标行注入：把按钮插进会话头图标行（会话面板 / 更多操作 那一排）的最左边。
+     行容器刷新或位置失效时自动补回；真挂不上就退化成右上角固定悬浮按钮，
+     保证一定看得见。 */
+
+  let domMuteBtn = null;
+
+  function visibleInPage(el) {
+    if (!el || !el.isConnected) return false;
+    const r = el.getBoundingClientRect();
+    return r.width > 0 && r.height > 0 && r.bottom > 0 &&
+      r.top < window.innerHeight && r.right > 0 && r.left < window.innerWidth;
   }
+
+  function pickMuteHost() {
+    for (const row of document.querySelectorAll('[class*="headerUtilities"]')) {
+      if (visibleInPage(row)) return row;
+    }
+    const anchor = document.querySelector('[data-context-menu-trigger]');
+    const parent = anchor && anchor.parentElement;
+    if (parent && visibleInPage(parent)) return parent;
+    const leading = document.querySelector('[data-conversation-header-leading]');
+    if (leading && visibleInPage(leading)) return leading;
+    return null;
+  }
+
+  function beacon(event) {
+    try {
+      const row = document.querySelector('[class*="headerUtilities"]');
+      const anchor = document.querySelector('[data-context-menu-trigger]');
+      const btn = domMuteBtn;
+      let rect = null;
+      if (btn) {
+        const r = btn.getBoundingClientRect();
+        rect = [r.left, r.top, r.width, r.height].map((n) => Math.round(n));
+      }
+      fetch("/dsh-voice-tts/debug", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          event,
+          at: Date.now(),
+          row: row ? String(row.className).slice(0, 80) : null,
+          rowVisible: row ? visibleInPage(row) : false,
+          more: anchor ? anchor.getAttribute("aria-label") : null,
+          mode: btn ? btn.dataset.voicettsMode || "host" : null,
+          rect,
+          probe: probeDom()
+        })
+      }).catch(() => {});
+    } catch { /* ignore */ }
+  }
+
+  /* 探针：把「更多操作」按钮及其父容器、窗口头部的真实类名报回来，
+     用来确定图标行容器的选择器。 */
+  function probeDom() {
+    const info = { more: [], hdr: [], actions: 0 };
+    const more = document.querySelectorAll('[data-context-menu-trigger]');
+    for (let i = 0; i < more.length && i < 3; i++) {
+      const el = more[i];
+      const p = el.parentElement;
+      const pp = p && p.parentElement;
+      info.more.push({
+        label: el.getAttribute("aria-label"),
+        cls: String(el.className).slice(0, 60),
+        parent: p ? String(p.className).slice(0, 90) : null,
+        grand: pp ? String(pp.className).slice(0, 90) : null
+      });
+    }
+    for (const el of document.querySelectorAll('[class*="header"]')) {
+      if (info.hdr.length >= 6) break;
+      if (!visibleInPage(el)) continue;
+      info.hdr.push(String(el.className).slice(0, 100));
+    }
+    info.actions = document.querySelectorAll('button[class*="_action"]').length;
+    // 会话头各图标行里都有哪些按钮（标签用于确认「显示会话面板」是哪一个）。
+    const rowsInfo = [];
+    for (const el of document.querySelectorAll('[class*="headerActions"],[class*="headerUtilities"],[class*="headerCorner"]')) {
+      if (!visibleInPage(el) || rowsInfo.length >= 4) continue;
+      const kids = [];
+      for (const b of el.querySelectorAll("button")) {
+        if (kids.length >= 8) break;
+        kids.push((b.getAttribute("aria-label") || b.title || b.textContent || "").slice(0, 24));
+      }
+      rowsInfo.push({ cls: String(el.className).slice(0, 70), kids });
+    }
+    info.rows = rowsInfo;
+    return info;
+  }
+
+  function syncDomMute() {
+    if (!domMuteBtn) return;
+    const muted = !!cfg.muted;
+    const label = muted ? "取消全局静音" : "全局静音";
+    if (!domMuteBtn.dataset.voicettsIcon) setIcon(domMuteBtn, muted ? "mute" : "on");
+    // 大喇叭不跟随朗读状态，朗读时保持静态喇叭图标
+    domMuteBtn.classList.remove("voicetts-speaking");
+    domMuteBtn.classList.toggle("voicetts-off", muted);
+    domMuteBtn.classList.toggle("voicetts-on", !muted);
+    domMuteBtn.setAttribute("aria-label", label);
+    domMuteBtn.title = label;
+    domMuteBtn.dataset.tip = label;
+  }
+
+  function attachFixed(btn) {
+    btn.dataset.voicettsMode = "fixed";
+    btn.classList.add("voicetts-mute-fixed");
+    if (btn.parentElement !== document.body) document.body.appendChild(btn);
+  }
+
+  function createDomMute() {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "voicetts-mute-btn";
+    btn.setAttribute("data-voicetts-mute-dom", "1");
+    btn.style.position = "fixed";
+    btn.style.zIndex = "2147483000";
+    btn.addEventListener("click", toggleGlobalMute);
+    btn.addEventListener("pointerenter", () => showTip(btn));
+    btn.addEventListener("pointerleave", hideTip);
+    btn.addEventListener("focus", () => showTip(btn));
+    btn.addEventListener("blur", hideTip);
+    return btn;
+  }
+
+  let domMuteHideTimer = 0;
+  let domMuteHost = null;
+  let domMuteRaf = 0;
+
+  /* 每帧跟随：拖侧边栏等连续布局变化时也贴住图标行，不再等下一次扫描。 */
+  function updateMutePosition() {
+    let host = domMuteHost;
+    if (!host || !host.isConnected || !visibleInPage(host)) host = pickMuteHost();
+    domMuteHost = host;
+    if (!domMuteBtn) return;
+    if (!host) {
+      if (!domMuteHideTimer) {
+        domMuteHideTimer = setTimeout(() => {
+          domMuteHideTimer = 0;
+          if (!pickMuteHost() && domMuteBtn) domMuteBtn.style.display = "none";
+        }, 700);
+      }
+      return;
+    }
+    const r = host.getBoundingClientRect();
+    if (!(r.width > 0)) return;
+    if (domMuteHideTimer) {
+      clearTimeout(domMuteHideTimer);
+      domMuteHideTimer = 0;
+    }
+    domMuteBtn.style.display = "";
+    domMuteBtn.style.right = "auto";
+    domMuteBtn.style.bottom = "auto";
+    domMuteBtn.style.left = Math.round(r.left - 34) + "px";
+    domMuteBtn.style.top = Math.round(r.top + (r.height - 28) / 2) + "px";
+  }
+
+  function placeDomMute() {
+    updateMutePosition();
+  }
+
+  function startMuteTracker() {
+    if (domMuteRaf) return;
+    const tick = () => {
+      domMuteRaf = requestAnimationFrame(tick);
+      if (document.hidden) return;
+      updateMutePosition();
+    };
+    domMuteRaf = requestAnimationFrame(tick);
+  }
+
+  function ensureDomMute() {
+    // 悬浮层挂 body，按图标行的坐标定位：React 重渲染不会清掉它，
+    // 状态图标也不会被反复重建。
+    let existing = document.querySelector('[data-voicetts-mute-dom]');
+    if (!existing || !existing.isConnected) {
+      domMuteBtn = createDomMute();
+      attachFixed(domMuteBtn);
+      existing = domMuteBtn;
+    }
+    domMuteBtn = existing;
+    updateMutePosition();
+    syncDomMute();
+    startMuteTracker();
+  }
+
+  muteSubs.add(syncDomMute);
 
   /* ══════════════════════════ 设置页 ══════════════════════════ */
 
   const h = react.createElement;
 
+  const SPEED_PRESETS = ["0.5", "0.75", "1", "1.25", "1.5", "1.75", "2"];
+
+  function SpeedControl(props) {
+    const { value, onChange } = props;
+    const v = value === undefined || value === null ? "" : String(value);
+    const [open, setOpen] = react.useState(false);
+    const timer = react.useRef(null);
+    const inputRef = react.useRef(null);
+    const openMenu = () => {
+      if (timer.current) clearTimeout(timer.current);
+      setOpen(true);
+    };
+    const closeMenu = () => {
+      if (timer.current) clearTimeout(timer.current);
+      timer.current = setTimeout(() => setOpen(false), 120);
+    };
+    const pick = (preset) => {
+      if (timer.current) clearTimeout(timer.current);
+      setOpen(false);
+      onChange("speedFactor", preset);
+    };
+    return h(
+      "div",
+      {
+        className: "vt-select vt-combo",
+        onClick: () => {
+          openMenu();
+          if (inputRef.current) inputRef.current.focus();
+        }
+      },
+      h(
+        "input",
+        {
+          ref: inputRef,
+          className: "vt-combo-input",
+          type: "number",
+          step: "0.05",
+          min: "0.25",
+          max: "3",
+          value: v,
+          placeholder: "1",
+          onFocus: openMenu,
+          onClick: openMenu,
+          onBlur: closeMenu,
+          onChange: (e) => onChange("speedFactor", e.target.value)
+        }
+      ),
+      h(
+        "span",
+        { className: "vt-combo-caret" },
+        h(
+          "svg",
+          { width: 10, height: 10, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 2.2, "aria-hidden": "true" },
+          h("path", { d: "M6 9l6 6 6-6" })
+        )
+      ),
+      open
+        ? h(
+            "div",
+            { className: "vt-combo-menu" },
+            SPEED_PRESETS.map((o) =>
+              h(
+                "div",
+                {
+                  key: o,
+                  className: "vt-combo-item",
+                  onMouseDown: (e) => {
+                    e.preventDefault();
+                    pick(o);
+                  }
+                },
+                o
+              )
+            )
+          )
+        : null
+    );
+  }
+
   function Field(props) {
     const { field, value, onChange } = props;
     let control;
-    if (field.type === "boolean") {
+    if (field.type === "speed") {
+      control = h(SpeedControl, { value, onChange });
+    } else if (field.type === "boolean") {
       control = h(
         "label",
         { className: "vt-switch" },
@@ -1276,7 +1542,7 @@ window.__ModuleLoader__.load({ id: "dsh-voice-tts", factory: (require) => {
           h("input", {
             className: "vt-input",
             style: { width: "140px" },
-            placeholder: "按名字过滤",
+          placeholder: "搜索",
             value: filter,
             onChange: (e) => setFilter(e.target.value)
           })
@@ -1492,8 +1758,10 @@ window.__ModuleLoader__.load({ id: "dsh-voice-tts", factory: (require) => {
     injectCss();
     document.addEventListener("pointerdown", unlockAudio, { once: true, capture: true });
     document.addEventListener("keydown", unlockAudio, { once: true, capture: true });
-    // 旧版本给 window / document 挂过 resize、scroll 监听器重算 fixed 坐标；
-    // 静音按钮改走会话头插槽后不再需要，这里把上一次注册的监听器卸掉（HMR 重载同理）。
+    // 提示浮层用 fixed 定位，滚动或缩放时先收起，避免停在旧坐标上。
+    window.addEventListener("scroll", hideTip, { capture: true, passive: true });
+    window.addEventListener("resize", hideTip, { passive: true });
+    // 旧版本注册过一组监听器，HMR 重载时先卸掉。
     if (window.__voicettsMuteRepos) {
       try { window.__voicettsMuteRepos(); } catch (_) {}
       window.__voicettsMuteRepos = null;
@@ -1507,12 +1775,12 @@ window.__ModuleLoader__.load({ id: "dsh-voice-tts", factory: (require) => {
     });
     injectSpeakers();
     startObserver();
+    ensureDomMute();
+    window.addEventListener("resize", placeDomMute, { passive: true });
+    setTimeout(() => beacon("probe"), 2500);
   }
 
   function apply(ctx) {
-    ctx.slots.inject("conversation.header.leading", () =>
-      ctx.slots.register({ name: "conversation.header.leading" }, MuteButton)
-    );
     ctx.slots.inject("settings.section", () =>
       ctx.slots.register(
         {

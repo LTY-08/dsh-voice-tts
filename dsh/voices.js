@@ -1,7 +1,8 @@
 // DSH plugin: 语音TTS — 音色库。浏览 AI-Hobbyist 的 GPT-SoVITS 音色包并下载到本地。
 //
-// 资源来自 res.ai-lab.top 的目录 API；真正的字节在 pan.acgnai.top（OpenList）背后，
-// 只有 /api/fs/get 才会给出 ModelScope CDN 直链，所以下载必须走两步。
+// 目录来自新资源站 www.acgnai.top 的公开接口 /api/resources/entries；真正的字节
+// 在 pan.acgnai.top（OpenList）的 /acgnai 挂载下，只有 /api/fs/get 才会给出
+// ModelScope CDN 直链，所以下载必须走两步。
 import {
   closeSync,
   createWriteStream,
@@ -20,22 +21,24 @@ import {
 import { basename, dirname, join, resolve, sep } from 'node:path'
 import { inflateRawSync } from 'node:zlib'
 
-const UPSTREAM = 'https://res.ai-lab.top'
+const SITE = 'https://www.acgnai.top'
 const PAN = 'https://pan.acgnai.top'
-const LIB_ROOT = 'models/GPT-Sovits'
+const PAN_ROOT = '/acgnai'
+const LIB_ROOT = '模型/GPT-Sovits'
+const PAGE_SIZE = 32
 const DOWNLOAD_DIR = '.voicetts-download'
 const LANG_CODE = { 中文: 'ZH', 日语: 'JA', 英语: 'EN', 韩语: 'KO', 粤语: 'YUE' }
 
 /**
  * 上游资源站经常直接拒连（连接建立阶段就 fail），单次请求不可靠，统一重试。
  */
-async function remoteJson(path, body, tries = 4) {
+async function fetchJson(url, body, tries = 4) {
   let last = null
   for (let attempt = 0; attempt < tries; attempt++) {
     const controller = new AbortController()
     const timer = setTimeout(() => controller.abort(), 45000)
     try {
-      const res = await fetch(UPSTREAM + path, {
+      const res = await fetch(url, {
         method: body === undefined ? 'GET' : 'POST',
         headers:
           body === undefined
@@ -56,18 +59,40 @@ async function remoteJson(path, body, tries = 4) {
   throw new Error(`资源站不可达 / unreachable: ${String((last && last.message) || last)}`)
 }
 
-export const listCategories = () => remoteJson('/api/acgnailib/categories', { root_path: LIB_ROOT })
+function entriesUrl(path, page) {
+  const q = new URLSearchParams({ path, page: String(page), pageSize: String(PAGE_SIZE) })
+  return `${SITE}/api/resources/entries?${q}`
+}
 
-export const listSubcategories = (category) =>
-  remoteJson('/api/acgnailib/subcategories', { root_path: LIB_ROOT, category })
+/** 接口每页最多 32 条，按 total 翻页取全。 */
+async function listEntries(path) {
+  const first = await fetchJson(entriesUrl(path, 1))
+  const items = Array.isArray(first.items) ? [...first.items] : []
+  const total = Number(first.total) || items.length
+  const size = Number(first.pageSize) || PAGE_SIZE
+  for (let page = 2; page <= Math.ceil(total / size); page++) {
+    const next = await fetchJson(entriesUrl(path, page))
+    if (!Array.isArray(next.items) || next.items.length === 0) break
+    items.push(...next.items)
+  }
+  return items
+}
 
-/** repo 上游实际忽略，空串即可。 */
-export const listModels = (category, subcategory) =>
-  remoteJson('/api/acgnailib/models', { root_path: LIB_ROOT, repo: '', category, subcategory })
+export const listCategories = async () =>
+  (await listEntries(LIB_ROOT)).filter((entry) => entry.isDir).map((entry) => entry.name)
+
+export const listSubcategories = async (category) =>
+  (await listEntries(`${LIB_ROOT}/${category}`)).filter((entry) => entry.isDir).map((entry) => entry.name)
+
+/** 模型条目是 zip 文件；dataname 去掉 .zip，与下载/激活链路保持一致。 */
+export const listModels = async (category, subcategory) =>
+  (await listEntries(`${LIB_ROOT}/${category}/${subcategory}`))
+    .filter((entry) => !entry.isDir && /\.zip$/i.test(entry.name))
+    .map((entry) => ({ dataname: entry.name.replace(/\.zip$/i, ''), dl_count: Number(entry.downloadCount) || 0 }))
 
 /** OpenList 不会直接把文件给出去，必须换它自己解析出来的 CDN 直链。 */
 async function resolveRaw(category, subcategory, dataname) {
-  const request = { path: `/${LIB_ROOT}/${category}/${subcategory}/${dataname}.zip`, password: '' }
+  const request = { path: `${PAN_ROOT}/${LIB_ROOT}/${category}/${subcategory}/${dataname}.zip`, password: '' }
   let last = null
   for (let attempt = 0; attempt < 4; attempt++) {
     try {
@@ -170,12 +195,7 @@ async function runDownload(options, t, controller) {
     } catch {
       /* 包已经解压完，删不掉也不影响 */
     }
-    remoteJson('/api/acgnailib/record_download', {
-      root_path: LIB_ROOT,
-      category,
-      subcategory,
-      data_name: dataname,
-    }).catch(() => {})
+    /* 新站没有单独的打点接口，下载计数由站点自身统计。 */
   } catch (error) {
     t.state = controller.signal.aborted ? 'cancelled' : 'error'
     t.phase = 'idle'
