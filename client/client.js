@@ -168,16 +168,18 @@ window.__ModuleLoader__.load({ id: "dsh-voice-tts", factory: (require) => {
 .vt-input:focus-visible{outline:2px solid var(--dsw-alias-state-business-primary);outline-offset:1px}
 .vt-input[data-wide="1"]{width:420px}
 .vt-input[data-num="1"]{width:72px}
-.vt-select{box-sizing:border-box;border:1px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-3);
-  color:var(--dsw-alias-label-primary);font:inherit;border-radius:8px;padding:4px 8px;font-size:13px;
-  line-height:20px;max-width:240px;cursor:pointer}
+.vt-select{box-sizing:border-box;-webkit-appearance:none;appearance:none;width:76px;border:1px solid var(--dsw-alias-border-l2);
+  background-color:var(--dsw-alias-bg-layer-3);background-repeat:no-repeat;background-position:right 7px center;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='M3 4.6 6 7.4 9 4.6' fill='none' stroke='%238a8a8a' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-size:12px 12px;color:var(--dsw-alias-label-primary);font:inherit;border-radius:8px;padding:4px 22px 4px 8px;
+  font-size:13px;line-height:20px;max-width:none;cursor:pointer}
 .vt-select:focus-visible{outline:2px solid var(--dsw-alias-state-business-primary);outline-offset:1px}
 .vt-select.vt-combo{position:relative;display:inline-flex;align-items:center;gap:4px;width:76px;
-  box-sizing:border-box;padding:4px 6px 4px 8px;max-width:none;cursor:text}
+  box-sizing:border-box;padding:4px 6px 4px 8px;background-image:none;max-width:none;cursor:text}
 .vt-combo-input{box-sizing:border-box;flex:1;min-width:0;width:100%;border:none;background:transparent;
   color:inherit;font:inherit;line-height:20px;padding:0;outline:none;text-align:left}
 .vt-combo-input::-webkit-outer-spin-button,.vt-combo-input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
-.vt-combo-caret{display:inline-flex;align-items:center;justify-content:center;width:14px;
+.vt-combo-caret{display:inline-flex;align-items:center;justify-content:center;width:12px;
   color:var(--dsw-alias-label-tertiary);pointer-events:none}
 .vt-combo-menu{position:absolute;top:calc(100% + 4px);right:0;min-width:88px;box-sizing:border-box;
   background:var(--dsw-alias-bg-layer-3);border:1px solid var(--dsw-alias-border-l2);border-radius:8px;
