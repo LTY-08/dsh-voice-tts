@@ -41,15 +41,15 @@ export const Config = z.object({
   appDir: z
     .string()
     .description('后端工作目录（相对权重路径的基准）/ backend working directory')
-    .default('C:\\Users\\29461\\GPT-SoVITS-Official\\app'),
+        .default('C:\\GPT-SoVITS-Official\\app'),
   voiceDir: z
     .string()
     .description('音色库安装根目录，音色包解压到它的 v4/ 下 / voice library root')
-    .default('C:\\Users\\29461\\GPT-SoVITS-Official'),
+        .default('C:\\GPT-SoVITS-Official'),
   pythonExe: z
     .string()
     .description('后端 Python 解释器 / python executable used to launch the backend')
-    .default('C:\\Users\\29461\\anaconda3\\envs\\GPTSoVits\\python.exe'),
+        .default('python'),
   serverScript: z.string().description('启动脚本 / entry script').default('api_v2.py'),
   serverConfig: z
     .string()
@@ -63,7 +63,7 @@ export const Config = z.object({
     .string()
     .description('参考音频路径，决定音色 / reference audio path (defines the voice)')
     .default(
-      'C:\\Users\\29461\\GPT-SoVITS-Official\\v4\\菲比_ZH\\reference_audios\\中文\\emotions\\【默认】在此之前，请您务必继续享受旅居拉古那的时光。.wav',
+          '',
     ),
   promptText: z
     .string()
