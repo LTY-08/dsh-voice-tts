@@ -50,7 +50,7 @@ window.__ModuleLoader__.load({ id: "dsh-voice-tts", factory: (require) => {
   const SPLIT_METHODS = ["cut0", "cut1", "cut2", "cut3", "cut4", "cut5"];
   const FIELDS = [
     { key: "textLang", label: "合成文本语言", type: "select", options: LANGS, group: "音色" },
-  { key: "speedFactor", label: "语速倍率", type: "speed", group: "音色" },
+  { key: "speedFactor", label: "语速倍率", type: "select", options: ["0.75", "1", "1.05", "1.25", "1.5", "2"], group: "音色" },
     { key: "textSplitMethod", label: "切句方式", type: "select", options: SPLIT_METHODS, group: "音色" }
   ];
   // 设置页只暴露合成语言、语速、切句三项与音色库；后端/朗读/限制参数用默认值。
@@ -168,25 +168,10 @@ window.__ModuleLoader__.load({ id: "dsh-voice-tts", factory: (require) => {
 .vt-input:focus-visible{outline:2px solid var(--dsw-alias-state-business-primary);outline-offset:1px}
 .vt-input[data-wide="1"]{width:420px}
 .vt-input[data-num="1"]{width:72px}
-.vt-select{box-sizing:border-box;-webkit-appearance:none;appearance:none;width:76px;border:1px solid var(--dsw-alias-border-l2);
-  background-color:var(--dsw-alias-bg-layer-3);background-repeat:no-repeat;background-position:right 7px center;
-  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='M3 4.6 6 7.4 9 4.6' fill='none' stroke='%238a8a8a' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
-  background-size:12px 12px;color:var(--dsw-alias-label-primary);font:inherit;border-radius:8px;padding:4px 22px 4px 8px;
-  font-size:13px;line-height:20px;max-width:none;cursor:pointer}
+.vt-select{box-sizing:border-box;border:1px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-3);
+  color:var(--dsw-alias-label-primary);font:inherit;border-radius:8px;padding:4px 8px;font-size:13px;
+  line-height:20px;width:76px;max-width:none;cursor:pointer}
 .vt-select:focus-visible{outline:2px solid var(--dsw-alias-state-business-primary);outline-offset:1px}
-.vt-select.vt-combo{position:relative;display:inline-flex;align-items:center;gap:4px;width:76px;
-  box-sizing:border-box;padding:4px 6px 4px 8px;background-image:none;max-width:none;cursor:text}
-.vt-combo-input{box-sizing:border-box;flex:1;min-width:0;width:100%;border:none;background:transparent;
-  color:inherit;font:inherit;line-height:20px;padding:0;outline:none;text-align:left}
-.vt-combo-input::-webkit-outer-spin-button,.vt-combo-input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
-.vt-combo-caret{display:inline-flex;align-items:center;justify-content:center;width:12px;
-  color:var(--dsw-alias-label-tertiary);pointer-events:none}
-.vt-combo-menu{position:absolute;top:calc(100% + 4px);right:0;min-width:88px;box-sizing:border-box;
-  background:var(--dsw-alias-bg-layer-3);border:1px solid var(--dsw-alias-border-l2);border-radius:8px;
-  padding:4px;z-index:60;box-shadow:0 6px 20px rgba(0,0,0,.18)}
-.vt-combo-item{padding:3px 10px;border-radius:6px;font-size:13px;line-height:20px;
-  color:var(--dsw-alias-label-primary);cursor:pointer;white-space:nowrap}
-.vt-combo-item:hover{background:var(--dsw-alias-bg-layer-2)}
 .vt-switch{position:relative;display:inline-flex;cursor:pointer;flex:none}
 .vt-switch input{opacity:0;width:1px;height:1px;margin:0;position:absolute}
 .vt-track{box-sizing:border-box;width:36px;height:20px;border-radius:10px;border:1px solid var(--dsw-alias-border-l2);
@@ -1193,91 +1178,10 @@ window.__ModuleLoader__.load({ id: "dsh-voice-tts", factory: (require) => {
 
   const h = react.createElement;
 
-  const SPEED_PRESETS = ["0.5", "0.75", "1", "1.25", "1.5", "1.75", "2"];
-
-  function SpeedControl(props) {
-    const { value, onChange } = props;
-    const v = value === undefined || value === null ? "" : String(value);
-    const [open, setOpen] = react.useState(false);
-    const timer = react.useRef(null);
-    const inputRef = react.useRef(null);
-    const openMenu = () => {
-      if (timer.current) clearTimeout(timer.current);
-      setOpen(true);
-    };
-    const closeMenu = () => {
-      if (timer.current) clearTimeout(timer.current);
-      timer.current = setTimeout(() => setOpen(false), 120);
-    };
-    const pick = (preset) => {
-      if (timer.current) clearTimeout(timer.current);
-      setOpen(false);
-      onChange("speedFactor", preset);
-    };
-    return h(
-      "div",
-      {
-        className: "vt-select vt-combo",
-        onClick: () => {
-          openMenu();
-          if (inputRef.current) inputRef.current.focus();
-        }
-      },
-      h(
-        "input",
-        {
-          ref: inputRef,
-          className: "vt-combo-input",
-          type: "number",
-          step: "0.05",
-          min: "0.25",
-          max: "3",
-          value: v,
-          placeholder: "1",
-          onFocus: openMenu,
-          onClick: openMenu,
-          onBlur: closeMenu,
-          onChange: (e) => onChange("speedFactor", e.target.value)
-        }
-      ),
-      h(
-        "span",
-        { className: "vt-combo-caret" },
-        h(
-          "svg",
-          { width: 10, height: 10, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 2.2, "aria-hidden": "true" },
-          h("path", { d: "M6 9l6 6 6-6" })
-        )
-      ),
-      open
-        ? h(
-            "div",
-            { className: "vt-combo-menu" },
-            SPEED_PRESETS.map((o) =>
-              h(
-                "div",
-                {
-                  key: o,
-                  className: "vt-combo-item",
-                  onMouseDown: (e) => {
-                    e.preventDefault();
-                    pick(o);
-                  }
-                },
-                o
-              )
-            )
-          )
-        : null
-    );
-  }
-
   function Field(props) {
     const { field, value, onChange } = props;
     let control;
-    if (field.type === "speed") {
-      control = h(SpeedControl, { value, onChange });
-    } else if (field.type === "boolean") {
+    if (field.type === "boolean") {
       control = h(
         "label",
         { className: "vt-switch" },
